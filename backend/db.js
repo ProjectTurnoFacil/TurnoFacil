@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import pg from 'pg';
 
 const { Pool } = pg;
@@ -75,7 +74,6 @@ export async function initDatabase() {
   }
 
   console.log('[TurnoFácil] Conexión a Supabase PostgreSQL lista.');
-=======
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -548,5 +546,4 @@ function seedDefaultData() {
   );
 
   console.log('[TurnoFácil DB] Seeding completed with 5 establishments, marketplace menu items and Super Admin revenue!');
->>>>>>> 7d8292d47e0bfb2b611920c658701aaac51084b3
 }
