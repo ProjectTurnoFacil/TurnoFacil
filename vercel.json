@@ -1,0 +1,4 @@
+{
+  "installCommand": "npm ci && npm --prefix frontend ci",
+  "buildCommand": "npm run build"
+}

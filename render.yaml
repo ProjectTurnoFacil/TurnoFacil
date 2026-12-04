@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: turno-facil
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm --prefix frontend ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/businesses
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.0
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_DB_URL
+        sync: false
