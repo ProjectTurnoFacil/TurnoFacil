@@ -63,7 +63,11 @@ export default function EmployeeView({
   useEffect(() => {
     fetchQueue();
     fetchInventory();
+<<<<<<< HEAD
     const interval = setInterval(fetchQueue, 5000);
+=======
+    const interval = setInterval(fetchQueue, 5000); // Polling backup + SSE
+>>>>>>> 7d8292d47e0bfb2b611920c658701aaac51084b3
     return () => clearInterval(interval);
   }, [currentBusiness?.id]);
 

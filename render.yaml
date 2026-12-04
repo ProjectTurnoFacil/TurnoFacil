@@ -11,5 +11,14 @@ services:
         value: 22.13.0
       - key: NODE_ENV
         value: production
+<<<<<<< HEAD
       - key: SUPABASE_DB_URL
         sync: false
+=======
+      - key: DATABASE_PATH
+        value: /var/data/turnofacil.db
+    disk:
+      name: turno-facil-data
+      mountPath: /var/data
+      sizeGB: 1
+>>>>>>> 7d8292d47e0bfb2b611920c658701aaac51084b3

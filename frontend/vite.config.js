@@ -8,10 +8,13 @@ export default defineConfig({
     react(),
     tailwindcss()
   ],
+<<<<<<< HEAD
   build: {
     outDir: '../public',
     emptyOutDir: true
   },
+=======
+>>>>>>> 7d8292d47e0bfb2b611920c658701aaac51084b3
   server: {
     port: 5173,
     proxy: {

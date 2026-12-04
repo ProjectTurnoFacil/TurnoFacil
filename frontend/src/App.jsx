@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import React, { useCallback, useState, useEffect } from 'react';
+=======
+import React, { useState, useEffect } from 'react';
+>>>>>>> 7d8292d47e0bfb2b611920c658701aaac51084b3
 import Navbar from './components/Navbar';
 import AuthModal from './components/AuthModal';
 import DocInfoModal from './components/DocInfoModal';
@@ -8,6 +12,10 @@ import ClientView from './components/ClientView';
 import EmployeeView from './components/EmployeeView';
 import AdminView from './components/AdminView';
 import TvTotemView from './components/TvTotemView';
+<<<<<<< HEAD
+=======
+import { playQueueChime, speakTurn } from './utils/sound';
+>>>>>>> 7d8292d47e0bfb2b611920c658701aaac51084b3
 
 export default function App() {
   // Default is 'marketplace' (Rappi style discovery without login!)
@@ -27,17 +35,28 @@ export default function App() {
   const [initialTrackCode, setInitialTrackCode] = useState('');
 
   // Fetch businesses
+<<<<<<< HEAD
   const fetchBusinesses = useCallback(async () => {
+=======
+  const fetchBusinesses = async () => {
+>>>>>>> 7d8292d47e0bfb2b611920c658701aaac51084b3
     try {
       const res = await fetch('/api/businesses');
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
         setBusinesses(data);
+<<<<<<< HEAD
         setSelectedBusinessId(current => current || data[0].id);
+=======
+        if (!selectedBusinessId) {
+          setSelectedBusinessId(data[0].id);
+        }
+>>>>>>> 7d8292d47e0bfb2b611920c658701aaac51084b3
       }
     } catch (err) {
       console.error('Error fetching businesses:', err);
     }
+<<<<<<< HEAD
   }, []);
 
   useEffect(() => {
@@ -45,6 +64,37 @@ export default function App() {
     const interval = window.setInterval(fetchBusinesses, 15000);
     return () => window.clearInterval(interval);
   }, [fetchBusinesses]);
+=======
+  };
+
+  useEffect(() => {
+    fetchBusinesses();
+  }, []);
+
+  // Listen to Server-Sent Events (SSE) for real-time updates across the app
+  useEffect(() => {
+    const eventSource = new EventSource('/api/events');
+
+    eventSource.addEventListener('ticket_status_changed', (e) => {
+      try {
+        const payload = JSON.parse(e.data);
+        if (payload.new_status === 'atendiendo' && payload.ticket) {
+          playQueueChime();
+        }
+      } catch (err) {
+        console.error('Error parsing SSE event:', err);
+      }
+    });
+
+    eventSource.addEventListener('settings_updated', () => {
+      fetchBusinesses();
+    });
+
+    return () => {
+      eventSource.close();
+    };
+  }, []);
+>>>>>>> 7d8292d47e0bfb2b611920c658701aaac51084b3
 
   // Handle URL query parameters for QR code direct landing (RF1, RNF Usabilidad)
   useEffect(() => {
