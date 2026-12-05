@@ -10,7 +10,6 @@ const __dirname = path.dirname(__filename);
 const distPath = path.join(__dirname, '../frontend/dist');
 
 // Initialize SQLite database
-initDatabase();
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -51,7 +50,6 @@ function broadcastEvent(type, data) {
 
 // SSE endpoint
 app.get('/api/events', async (req, res) => {
-app.get('/api/events', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
@@ -69,7 +67,6 @@ app.get('/api/events', (req, res) => {
 // AUTHENTICATION
 // ----------------------------------------------------
 app.post('/api/auth/login', async (req, res) => {
-app.post('/api/auth/login', (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -77,7 +74,6 @@ app.post('/api/auth/login', (req, res) => {
     }
 
     const user = await db.prepare('SELECT id, name, email, phone, role, business_id, password FROM users WHERE LOWER(email) = LOWER(?)').get(email);
-    const user = db.prepare('SELECT id, name, email, phone, role, business_id, password FROM users WHERE LOWER(email) = LOWER(?)').get(email);
     if (!user || user.password !== password) {
       return res.status(401).json({ error: 'Credenciales inválidas. Verifica tu email y contraseña.' });
     }
@@ -85,7 +81,6 @@ app.post('/api/auth/login', (req, res) => {
     let business = null;
     if (user.business_id) {
       business = await db.prepare('SELECT * FROM businesses WHERE id = ?').get(user.business_id);
-      business = db.prepare('SELECT * FROM businesses WHERE id = ?').get(user.business_id);
     }
 
     const safeUser = {
@@ -106,7 +101,6 @@ app.post('/api/auth/login', (req, res) => {
 });
 
 app.post('/api/auth/register', async (req, res) => {
-app.post('/api/auth/register', (req, res) => {
   try {
     const { name, email, phone, password, role = 'cliente', business_id = null } = req.body;
     if (!name || !email || !password) {
@@ -114,14 +108,12 @@ app.post('/api/auth/register', (req, res) => {
     }
 
     const existing = await db.prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?)').get(email);
-    const existing = db.prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?)').get(email);
     if (existing) {
       return res.status(400).json({ error: 'Ya existe un usuario registrado con este correo' });
     }
 
     const userId = 'usr_' + Date.now();
     await db.prepare(`
-    db.prepare(`
       INSERT INTO users (id, name, email, phone, role, business_id, password)
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `).run(userId, name, email, phone || '', role, business_id, password);
@@ -140,9 +132,6 @@ app.post('/api/auth/register', (req, res) => {
 app.get('/api/businesses', async (req, res) => {
   try {
     const businesses = await db.prepare('SELECT * FROM businesses ORDER BY name ASC').all();
-app.get('/api/businesses', (req, res) => {
-  try {
-    const businesses = db.prepare('SELECT * FROM businesses ORDER BY name ASC').all();
     const parsed = businesses.map(b => ({
       ...b,
       working_days: typeof b.working_days === 'string' ? JSON.parse(b.working_days) : b.working_days
@@ -157,9 +146,6 @@ app.get('/api/businesses', (req, res) => {
 app.get('/api/businesses/:id', async (req, res) => {
   try {
     const business = await db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
-app.get('/api/businesses/:id', (req, res) => {
-  try {
-    const business = db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
     if (!business) {
       return res.status(404).json({ error: 'Establecimiento no encontrado' });
     }
@@ -167,7 +153,6 @@ app.get('/api/businesses/:id', (req, res) => {
     business.working_days = typeof business.working_days === 'string' ? JSON.parse(business.working_days) : business.working_days;
 
     const services = await db.prepare('SELECT * FROM services WHERE business_id = ? AND active = 1 ORDER BY name ASC').all(req.params.id);
-    const services = db.prepare('SELECT * FROM services WHERE business_id = ? AND active = 1 ORDER BY name ASC').all(req.params.id);
     res.json({ ...business, services });
   } catch (err) {
     console.error('Error fetching business:', err);
@@ -180,11 +165,7 @@ app.put('/api/businesses/:id/settings', async (req, res) => {
     const { name, slogan, address, phone, open_time, close_time, working_days, slot_duration_default } = req.body;
     
     await db.prepare(`
-app.put('/api/businesses/:id/settings', (req, res) => {
-  try {
-    const { name, slogan, address, phone, open_time, close_time, working_days, slot_duration_default } = req.body;
     
-    db.prepare(`
       UPDATE businesses
       SET name = COALESCE(?, name),
           slogan = COALESCE(?, slogan),
@@ -208,7 +189,6 @@ app.put('/api/businesses/:id/settings', (req, res) => {
     );
 
     const updated = await db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
-    const updated = db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
     updated.working_days = JSON.parse(updated.working_days);
     
     broadcastEvent('settings_updated', { businessId: req.params.id });
@@ -225,7 +205,6 @@ app.put('/api/businesses/:id/settings', (req, res) => {
 app.get('/api/businesses/:id/qr', async (req, res) => {
   try {
     const business = await db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
-    const business = db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
     if (!business) return res.status(404).json({ error: 'Negocio no encontrado' });
 
     // Host URL or frontend direct link to turn registration
@@ -261,9 +240,6 @@ app.get('/api/businesses/:id/qr', async (req, res) => {
 app.get('/api/businesses/:id/services', async (req, res) => {
   try {
     const services = await db.prepare('SELECT * FROM services WHERE business_id = ? ORDER BY active DESC, name ASC').all(req.params.id);
-app.get('/api/businesses/:id/services', (req, res) => {
-  try {
-    const services = db.prepare('SELECT * FROM services WHERE business_id = ? ORDER BY active DESC, name ASC').all(req.params.id);
     res.json(services);
   } catch (err) {
     res.status(500).json({ error: 'Error al consultar servicios' });
@@ -271,7 +247,6 @@ app.get('/api/businesses/:id/services', (req, res) => {
 });
 
 app.post('/api/businesses/:id/services', async (req, res) => {
-app.post('/api/businesses/:id/services', (req, res) => {
   try {
     const { name, category, duration, price, description } = req.body;
     if (!name || !duration || price === undefined) {
@@ -280,13 +255,11 @@ app.post('/api/businesses/:id/services', (req, res) => {
 
     const id = 'srv_' + Date.now();
     await db.prepare(`
-    db.prepare(`
       INSERT INTO services (id, business_id, name, category, duration, price, description, active)
       VALUES (?, ?, ?, ?, ?, ?, ?, 1)
     `).run(id, req.params.id, name, category || 'General', parseInt(duration), parseFloat(price), description || '');
 
     const created = await db.prepare('SELECT * FROM services WHERE id = ?').get(id);
-    const created = db.prepare('SELECT * FROM services WHERE id = ?').get(id);
     res.status(201).json(created);
   } catch (err) {
     console.error('Error creating service:', err);
@@ -298,10 +271,6 @@ app.put('/api/services/:id', async (req, res) => {
   try {
     const { name, category, duration, price, description, active } = req.body;
     await db.prepare(`
-app.put('/api/services/:id', (req, res) => {
-  try {
-    const { name, category, duration, price, description, active } = req.body;
-    db.prepare(`
       UPDATE services
       SET name = COALESCE(?, name),
           category = COALESCE(?, category),
@@ -313,7 +282,6 @@ app.put('/api/services/:id', (req, res) => {
     `).run(name, category, duration, price, description, active, req.params.id);
 
     const updated = await db.prepare('SELECT * FROM services WHERE id = ?').get(req.params.id);
-    const updated = db.prepare('SELECT * FROM services WHERE id = ?').get(req.params.id);
     res.json(updated);
   } catch (err) {
     res.status(500).json({ error: 'Error al actualizar servicio' });
@@ -323,9 +291,6 @@ app.put('/api/services/:id', (req, res) => {
 app.delete('/api/services/:id', async (req, res) => {
   try {
     await db.prepare('DELETE FROM services WHERE id = ?').run(req.params.id);
-app.delete('/api/services/:id', (req, res) => {
-  try {
-    db.prepare('DELETE FROM services WHERE id = ?').run(req.params.id);
     res.json({ success: true, message: 'Servicio eliminado correctamente' });
   } catch (err) {
     res.status(500).json({ error: 'Error al eliminar servicio' });
@@ -337,7 +302,6 @@ app.delete('/api/services/:id', (req, res) => {
 // Prevents overlap and strictly follows business open/close hours and working days
 // ----------------------------------------------------
 app.get('/api/businesses/:id/available-slots', async (req, res) => {
-app.get('/api/businesses/:id/available-slots', (req, res) => {
   try {
     const { date, serviceId } = req.query;
     if (!date) {
@@ -345,7 +309,6 @@ app.get('/api/businesses/:id/available-slots', (req, res) => {
     }
 
     const business = await db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
-    const business = db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
     if (!business) return res.status(404).json({ error: 'Negocio no encontrado' });
 
     const workingDays = JSON.parse(business.working_days);
@@ -368,7 +331,6 @@ app.get('/api/businesses/:id/available-slots', (req, res) => {
     let duration = business.slot_duration_default || 30;
     if (serviceId) {
       const srv = await db.prepare('SELECT duration FROM services WHERE id = ?').get(serviceId);
-      const srv = db.prepare('SELECT duration FROM services WHERE id = ?').get(serviceId);
       if (srv && srv.duration) duration = srv.duration;
     }
 
@@ -380,7 +342,6 @@ app.get('/api/businesses/:id/available-slots', (req, res) => {
 
     // Get existing booked tickets for that date
     const bookedTickets = await db.prepare(`
-    const bookedTickets = db.prepare(`
       SELECT time_slot, estimated_duration, status
       FROM tickets
       WHERE business_id = ? AND date = ? AND status NOT IN ('cancelado')
@@ -458,13 +419,11 @@ app.get('/api/businesses/:id/available-slots', (req, res) => {
 
 // Get live queue for a business (for customer tracking, employee dashboard, or public waiting room TV)
 app.get('/api/businesses/:id/queue', async (req, res) => {
-app.get('/api/businesses/:id/queue', (req, res) => {
   try {
     const today = new Date().toISOString().split('T')[0];
     
     // Active ticket being attended right now
     const currentlyAttending = await db.prepare(`
-    const currentlyAttending = db.prepare(`
       SELECT t.*, s.name as service_name, s.category as service_category, u.name as employee_name
       FROM tickets t
       LEFT JOIN services s ON t.service_id = s.id
@@ -476,7 +435,6 @@ app.get('/api/businesses/:id/queue', (req, res) => {
 
     // Waiting queue
     const waitingList = await db.prepare(`
-    const waitingList = db.prepare(`
       SELECT t.*, s.name as service_name, s.category as service_category, s.duration
       FROM tickets t
       LEFT JOIN services s ON t.service_id = s.id
@@ -486,7 +444,6 @@ app.get('/api/businesses/:id/queue', (req, res) => {
 
     // Recently attended today
     const recentlyAttended = await db.prepare(`
-    const recentlyAttended = db.prepare(`
       SELECT t.*, s.name as service_name
       FROM tickets t
       LEFT JOIN services s ON t.service_id = s.id
@@ -500,11 +457,7 @@ app.get('/api/businesses/:id/queue', (req, res) => {
       total_today: (await db.prepare('SELECT COUNT(*) as count FROM tickets WHERE business_id = ? AND date = ?').get(req.params.id, today)).count,
       waiting_count: waitingList.length,
       attending_count: currentlyAttending ? 1 : 0,
-      completed_count: (await db.prepare("SELECT COUNT(*) as count FROM tickets WHERE business_id = ? AND date = ? AND status = 'atendido'").get(req.params.id, today)).count,
-      total_today: db.prepare('SELECT COUNT(*) as count FROM tickets WHERE business_id = ? AND date = ?').get(req.params.id, today).count,
-      waiting_count: waitingList.length,
-      attending_count: currentlyAttending ? 1 : 0,
-      completed_count: db.prepare("SELECT COUNT(*) as count FROM tickets WHERE business_id = ? AND date = ? AND status = 'atendido'").get(req.params.id, today).count,
+      completed_count: (await db.prepare("SELECT COUNT(*) as count FROM tickets WHERE business_id = ? AND date = ? AND status = 'atendido'").get(req.params.id, today)).count
     };
 
     res.json({
@@ -521,7 +474,6 @@ app.get('/api/businesses/:id/queue', (req, res) => {
 
 // Create new ticket / reservation
 app.post('/api/tickets', async (req, res) => {
-app.post('/api/tickets', (req, res) => {
   try {
     const {
       business_id,
@@ -548,14 +500,6 @@ app.post('/api/tickets', (req, res) => {
 
     // Verify slot is not already taken by an active ticket
     const conflict = await db.prepare(`
-    const business = db.prepare('SELECT * FROM businesses WHERE id = ?').get(business_id);
-    if (!business) return res.status(404).json({ error: 'Negocio no válido' });
-
-    const service = db.prepare('SELECT * FROM services WHERE id = ?').get(service_id);
-    if (!service) return res.status(404).json({ error: 'Servicio no válido' });
-
-    // Verify slot is not already taken by an active ticket
-    const conflict = db.prepare(`
       SELECT id FROM tickets
       WHERE business_id = ? AND date = ? AND time_slot = ? AND status NOT IN ('cancelado')
     `).get(business_id, date, time_slot);
@@ -567,7 +511,6 @@ app.post('/api/tickets', (req, res) => {
     // Generate sequential ticket code for today:
     // Barbería -> TF-B01, TF-B02... Restaurante -> TF-R01, TF-R02...
     const countToday = (await db.prepare('SELECT COUNT(*) as count FROM tickets WHERE business_id = ? AND date = ?').get(business_id, date)).count;
-    const countToday = db.prepare('SELECT COUNT(*) as count FROM tickets WHERE business_id = ? AND date = ?').get(business_id, date).count;
     const seq = countToday + 1;
     const prefix = business.type === 'barberia' ? 'TF-B' : 'TF-R';
     const ticketCode = `${prefix}${seq.toString().padStart(2, '0')}`;
@@ -582,7 +525,6 @@ app.post('/api/tickets', (req, res) => {
     `);
 
     await insert.run(
-    insert.run(
       ticketId,
       ticketCode,
       seq,
@@ -601,7 +543,6 @@ app.post('/api/tickets', (req, res) => {
 
     // Insert history record
     await db.prepare(`
-    db.prepare(`
       INSERT INTO ticket_history (id, ticket_id, status, changed_by, note)
       VALUES (?, ?, 'espera', ?, 'Turno solicitado')
     `).run('hist_' + Date.now(), ticketId, client_name);
@@ -613,12 +554,6 @@ app.post('/api/tickets', (req, res) => {
     `).get(business_id, date, ticketId, time_slot, time_slot, seq)).count;
 
     const fullTicket = await db.prepare(`
-    const ahead = db.prepare(`
-      SELECT COUNT(*) as count FROM tickets
-      WHERE business_id = ? AND date = ? AND status = 'espera' AND id != ? AND (time_slot < ? OR (time_slot = ? AND ticket_seq < ?))
-    `).get(business_id, date, ticketId, time_slot, time_slot, seq).count;
-
-    const fullTicket = db.prepare(`
       SELECT t.*, s.name as service_name, s.price as service_price, b.name as business_name, b.address as business_address
       FROM tickets t
       LEFT JOIN services s ON t.service_id = s.id
@@ -648,10 +583,6 @@ app.get('/api/tickets/track/:code', async (req, res) => {
   try {
     const code = req.params.code.trim();
     const ticket = await db.prepare(`
-app.get('/api/tickets/track/:code', (req, res) => {
-  try {
-    const code = req.params.code.trim();
-    const ticket = db.prepare(`
       SELECT t.*, s.name as service_name, s.price as service_price, s.duration,
              b.name as business_name, b.type as business_type, b.address as business_address, b.phone as business_phone,
              u.name as employee_name
@@ -676,11 +607,6 @@ app.get('/api/tickets/track/:code', (req, res) => {
         WHERE business_id = ? AND date = ? AND status = 'espera' AND id != ?
           AND (time_slot < ? OR (time_slot = ? AND ticket_seq < ?))
       `).get(ticket.business_id, ticket.date, ticket.id, ticket.time_slot, ticket.time_slot, ticket.ticket_seq)).count;
-      peopleAhead = db.prepare(`
-        SELECT COUNT(*) as count FROM tickets
-        WHERE business_id = ? AND date = ? AND status = 'espera' AND id != ?
-          AND (time_slot < ? OR (time_slot = ? AND ticket_seq < ?))
-      `).get(ticket.business_id, ticket.date, ticket.id, ticket.time_slot, ticket.time_slot, ticket.ticket_seq).count;
     }
 
     res.json({
@@ -696,7 +622,6 @@ app.get('/api/tickets/track/:code', (req, res) => {
 
 // Update ticket status (Called / Next / Attending / Completed / Cancelled)
 app.put('/api/tickets/:id/status', async (req, res) => {
-app.put('/api/tickets/:id/status', (req, res) => {
   try {
     const { status, employee_id = null, employee_name = 'Personal' } = req.body;
     const validStatuses = ['espera', 'atendiendo', 'atendido', 'cancelado', 'aplazado'];
@@ -706,7 +631,6 @@ app.put('/api/tickets/:id/status', (req, res) => {
     }
 
     const ticket = await db.prepare('SELECT * FROM tickets WHERE id = ?').get(req.params.id);
-    const ticket = db.prepare('SELECT * FROM tickets WHERE id = ?').get(req.params.id);
     if (!ticket) return res.status(404).json({ error: 'Turno no encontrado' });
 
     const nowTime = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -729,16 +653,13 @@ app.put('/api/tickets/:id/status', (req, res) => {
 
     // Record in history
     await db.prepare(`
-    db.prepare(updateQuery).run(...params);
 
     // Record in history
-    db.prepare(`
       INSERT INTO ticket_history (id, ticket_id, status, changed_by, note)
       VALUES (?, ?, ?, ?, ?)
     `).run('hist_' + Date.now(), req.params.id, status, employee_name, `Estado cambiado a ${status}`);
 
     const updated = await db.prepare(`
-    const updated = db.prepare(`
       SELECT t.*, s.name as service_name, b.name as business_name
       FROM tickets t
       LEFT JOIN services s ON t.service_id = s.id
@@ -764,10 +685,6 @@ app.put('/api/tickets/:id/aplazado', async (req, res) => {
   try {
     const { new_time_slot, new_date } = req.body;
     const ticket = await db.prepare('SELECT * FROM tickets WHERE id = ?').get(req.params.id);
-app.put('/api/tickets/:id/aplazado', (req, res) => {
-  try {
-    const { new_time_slot, new_date } = req.body;
-    const ticket = db.prepare('SELECT * FROM tickets WHERE id = ?').get(req.params.id);
     if (!ticket) return res.status(404).json({ error: 'Turno no encontrado' });
 
     if (ticket.status !== 'espera') {
@@ -785,20 +702,17 @@ app.put('/api/tickets/:id/aplazado', (req, res) => {
     }
 
     await db.prepare(`
-    db.prepare(`
       UPDATE tickets
       SET status = 'espera', time_slot = ?, date = ?, notes = notes || ' [Turno aplazado]'
       WHERE id = ?
     `).run(targetTime, targetDate, req.params.id);
 
     await db.prepare(`
-    db.prepare(`
       INSERT INTO ticket_history (id, ticket_id, status, changed_by, note)
       VALUES (?, ?, 'aplazado', 'Cliente', ?)
     `).run('hist_' + Date.now(), req.params.id, `Turno aplazado para las ${targetTime}`);
 
     const updated = await db.prepare('SELECT * FROM tickets WHERE id = ?').get(req.params.id);
-    const updated = db.prepare('SELECT * FROM tickets WHERE id = ?').get(req.params.id);
     broadcastEvent('ticket_status_changed', {
       business_id: ticket.business_id,
       ticket: updated,
@@ -821,14 +735,8 @@ app.put('/api/tickets/:id/cancel', async (req, res) => {
     await db.prepare("UPDATE tickets SET status = 'cancelado' WHERE id = ?").run(req.params.id);
 
     await db.prepare(`
-app.put('/api/tickets/:id/cancel', (req, res) => {
-  try {
-    const ticket = db.prepare('SELECT * FROM tickets WHERE id = ?').get(req.params.id);
-    if (!ticket) return res.status(404).json({ error: 'Turno no encontrado' });
 
-    db.prepare("UPDATE tickets SET status = 'cancelado' WHERE id = ?").run(req.params.id);
 
-    db.prepare(`
       INSERT INTO ticket_history (id, ticket_id, status, changed_by, note)
       VALUES (?, ?, 'cancelado', 'Cliente', 'Turno cancelado por el usuario')
     `).run('hist_' + Date.now(), req.params.id);
@@ -849,7 +757,6 @@ app.put('/api/tickets/:id/cancel', (req, res) => {
 // ADMIN CALENDAR (Requirement 48: "calendario centralizado con los turnos agendados por día y por semana")
 // ----------------------------------------------------
 app.get('/api/businesses/:id/calendar', async (req, res) => {
-app.get('/api/businesses/:id/calendar', (req, res) => {
   try {
     const { start, end } = req.query;
     let query = `
@@ -872,7 +779,6 @@ app.get('/api/businesses/:id/calendar', (req, res) => {
 
     query += ' ORDER BY t.date ASC, t.time_slot ASC';
     const tickets = await db.prepare(query).all(...params);
-    const tickets = db.prepare(query).all(...params);
 
     res.json(tickets);
   } catch (err) {
@@ -885,7 +791,6 @@ app.get('/api/businesses/:id/calendar', (req, res) => {
 // ATTENTION HISTORY & AUDIT (Requirement 53: "consultar el historial de atención de los turnos gestionados")
 // ----------------------------------------------------
 app.get('/api/businesses/:id/history', async (req, res) => {
-app.get('/api/businesses/:id/history', (req, res) => {
   try {
     const { status, dateFrom, dateTo, search } = req.query;
     let query = `
@@ -916,7 +821,6 @@ app.get('/api/businesses/:id/history', (req, res) => {
 
     query += ' ORDER BY t.date DESC, t.time_slot DESC';
     const list = await db.prepare(query).all(...params);
-    const list = db.prepare(query).all(...params);
 
     // Compute metrics
     const totalAttended = list.filter(t => t.status === 'atendido').length;
@@ -945,9 +849,6 @@ app.get('/api/businesses/:id/history', (req, res) => {
 app.get('/api/businesses/:id/inventory', async (req, res) => {
   try {
     const items = await db.prepare('SELECT * FROM inventory WHERE business_id = ? ORDER BY category ASC, name ASC').all(req.params.id);
-app.get('/api/businesses/:id/inventory', (req, res) => {
-  try {
-    const items = db.prepare('SELECT * FROM inventory WHERE business_id = ? ORDER BY category ASC, name ASC').all(req.params.id);
     res.json(items);
   } catch (err) {
     res.status(500).json({ error: 'Error al obtener inventario' });
@@ -955,7 +856,6 @@ app.get('/api/businesses/:id/inventory', (req, res) => {
 });
 
 app.post('/api/businesses/:id/inventory', async (req, res) => {
-app.post('/api/businesses/:id/inventory', (req, res) => {
   try {
     const { name, category, price, stock, unit = 'unidad', min_stock = 5 } = req.body;
     if (!name || stock === undefined || price === undefined) {
@@ -964,13 +864,11 @@ app.post('/api/businesses/:id/inventory', (req, res) => {
 
     const id = 'inv_' + Date.now();
     await db.prepare(`
-    db.prepare(`
       INSERT INTO inventory (id, business_id, name, category, price, stock, unit, min_stock)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `).run(id, req.params.id, name, category || 'General', parseFloat(price), parseInt(stock), unit, parseInt(min_stock));
 
     const item = await db.prepare('SELECT * FROM inventory WHERE id = ?').get(id);
-    const item = db.prepare('SELECT * FROM inventory WHERE id = ?').get(id);
     res.status(201).json(item);
   } catch (err) {
     res.status(500).json({ error: 'Error al registrar artículo en inventario' });
@@ -981,10 +879,6 @@ app.put('/api/inventory/:id', async (req, res) => {
   try {
     const { name, category, price, stock, unit, min_stock } = req.body;
     await db.prepare(`
-app.put('/api/inventory/:id', (req, res) => {
-  try {
-    const { name, category, price, stock, unit, min_stock } = req.body;
-    db.prepare(`
       UPDATE inventory
       SET name = COALESCE(?, name),
           category = COALESCE(?, category),
@@ -996,7 +890,6 @@ app.put('/api/inventory/:id', (req, res) => {
     `).run(name, category, price, stock, unit, min_stock, req.params.id);
 
     const updated = await db.prepare('SELECT * FROM inventory WHERE id = ?').get(req.params.id);
-    const updated = db.prepare('SELECT * FROM inventory WHERE id = ?').get(req.params.id);
     res.json(updated);
   } catch (err) {
     res.status(500).json({ error: 'Error al actualizar artículo' });
@@ -1009,9 +902,6 @@ app.put('/api/inventory/:id', (req, res) => {
 app.get('/api/businesses/:id/staff', async (req, res) => {
   try {
     const staff = await db.prepare(`
-app.get('/api/businesses/:id/staff', (req, res) => {
-  try {
-    const staff = db.prepare(`
       SELECT id, name, email, phone, role, business_id, created_at
       FROM users
       WHERE business_id = ? OR role = 'admin'
@@ -1027,7 +917,6 @@ app.get('/api/businesses/:id/staff', (req, res) => {
 // MARKETPLACE (Rappi-style discovery without login)
 // ----------------------------------------------------
 app.get('/api/marketplace', async (req, res) => {
-app.get('/api/marketplace', (req, res) => {
   try {
     const { category, type, search } = req.query;
     let query = 'SELECT * FROM businesses WHERE status = ?';
@@ -1052,11 +941,7 @@ app.get('/api/marketplace', (req, res) => {
     const fullBusinesses = await Promise.all(businesses.map(async b => {
       const services = await db.prepare('SELECT * FROM services WHERE business_id = ? AND active = 1 ORDER BY price ASC').all(b.id);
       const items = await db.prepare('SELECT * FROM inventory WHERE business_id = ? ORDER BY popular DESC, price ASC LIMIT 6').all(b.id);
-    const businesses = db.prepare(query).all(...params);
 
-    const fullBusinesses = businesses.map(b => {
-      const services = db.prepare('SELECT * FROM services WHERE business_id = ? AND active = 1 ORDER BY price ASC').all(b.id);
-      const items = db.prepare('SELECT * FROM inventory WHERE business_id = ? ORDER BY popular DESC, price ASC LIMIT 6').all(b.id);
       return {
         ...b,
         working_days: typeof b.working_days === 'string' ? JSON.parse(b.working_days) : b.working_days,
@@ -1067,10 +952,6 @@ app.get('/api/marketplace', (req, res) => {
 
     // Popular food dishes / services across Mocoa
     const popularDishes = await db.prepare(`
-    });
-
-    // Popular food dishes / services across Mocoa
-    const popularDishes = db.prepare(`
       SELECT i.*, b.name as business_name, b.type as business_type, b.rating as business_rating
       FROM inventory i
       JOIN businesses b ON i.business_id = b.id
@@ -1123,29 +1004,6 @@ app.get('/api/superadmin/dashboard', async (req, res) => {
       const staffCount = (await db.prepare('SELECT COUNT(*) as count FROM users WHERE business_id = ?').get(b.id)).count;
       const today = new Date().toISOString().split('T')[0];
       const todayTickets = (await db.prepare('SELECT COUNT(*) as count FROM tickets WHERE business_id = ? AND date = ?').get(b.id, today)).count;
-app.get('/api/superadmin/dashboard', (req, res) => {
-  try {
-    const totalBusinesses = db.prepare('SELECT COUNT(*) as count FROM businesses').get().count;
-    const activeBusinesses = db.prepare("SELECT COUNT(*) as count FROM businesses WHERE status = 'activo'").get().count;
-    const totalUsers = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
-    const totalTickets = db.prepare('SELECT COUNT(*) as count FROM tickets').get().count;
-    const completedTickets = db.prepare("SELECT COUNT(*) as count FROM tickets WHERE status = 'atendido'").get().count;
-
-    // Platform Financials (Platform earnings, keeping companies' internal ledgers private)
-    const txTotal = db.prepare("SELECT COALESCE(SUM(amount), 0) as total FROM platform_transactions WHERE status = 'completado'").get().total;
-    const subTotal = db.prepare("SELECT COALESCE(SUM(amount), 0) as total FROM platform_transactions WHERE type = 'suscripcion_mensual' AND status = 'completado'").get().total;
-    const commTotal = db.prepare("SELECT COALESCE(SUM(amount), 0) as total FROM platform_transactions WHERE type = 'comision_turno' AND status = 'completado'").get().total;
-
-    // Monthly Recurring Revenue (MRR) from active business subscriptions
-    const projectedMrr = db.prepare("SELECT COALESCE(SUM(monthly_fee), 0) as mrr FROM businesses WHERE status = 'activo'").get().mrr;
-
-    // All businesses with summary metrics for superadmin
-    const businesses = db.prepare('SELECT * FROM businesses ORDER BY created_at DESC').all();
-    const enrichedBusinesses = businesses.map(b => {
-      const ticketsCount = db.prepare('SELECT COUNT(*) as count FROM tickets WHERE business_id = ?').get(b.id).count;
-      const staffCount = db.prepare('SELECT COUNT(*) as count FROM users WHERE business_id = ?').get(b.id).count;
-      const today = new Date().toISOString().split('T')[0];
-      const todayTickets = db.prepare('SELECT COUNT(*) as count FROM tickets WHERE business_id = ? AND date = ?').get(b.id, today).count;
 
       return {
         ...b,
@@ -1160,10 +1018,6 @@ app.get('/api/superadmin/dashboard', (req, res) => {
 
     // Recent platform transactions
     const recentTx = await db.prepare('SELECT * FROM platform_transactions ORDER BY date DESC, created_at DESC LIMIT 15').all();
-    });
-
-    // Recent platform transactions
-    const recentTx = db.prepare('SELECT * FROM platform_transactions ORDER BY date DESC, created_at DESC LIMIT 15').all();
 
     res.json({
       metrics: {
@@ -1188,7 +1042,6 @@ app.get('/api/superadmin/dashboard', (req, res) => {
 
 // Toggle business status by Super Admin
 app.put('/api/superadmin/businesses/:id/status', async (req, res) => {
-app.put('/api/superadmin/businesses/:id/status', (req, res) => {
   try {
     const { status } = req.body;
     if (!['activo', 'pausado'].includes(status)) {
@@ -1197,8 +1050,6 @@ app.put('/api/superadmin/businesses/:id/status', (req, res) => {
 
     await db.prepare('UPDATE businesses SET status = ? WHERE id = ?').run(status, req.params.id);
     const updated = await db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
-    db.prepare('UPDATE businesses SET status = ? WHERE id = ?').run(status, req.params.id);
-    const updated = db.prepare('SELECT * FROM businesses WHERE id = ?').get(req.params.id);
     broadcastEvent('settings_updated', { businessId: req.params.id });
     res.json(updated);
   } catch (err) {
@@ -1208,7 +1059,6 @@ app.put('/api/superadmin/businesses/:id/status', (req, res) => {
 
 // Super Admin creates a new business on the platform
 app.post('/api/superadmin/businesses', async (req, res) => {
-app.post('/api/superadmin/businesses', (req, res) => {
   try {
     const {
       name,
@@ -1228,7 +1078,6 @@ app.post('/api/superadmin/businesses', (req, res) => {
 
     const id = 'biz_' + Date.now();
     await db.prepare(`
-    db.prepare(`
       INSERT INTO businesses (
         id, name, type, category, slogan, description, address, phone,
         subscription_plan, monthly_fee, status
@@ -1248,13 +1097,11 @@ app.post('/api/superadmin/businesses', (req, res) => {
 
     // Record registration fee transaction for platform revenue
     await db.prepare(`
-    db.prepare(`
       INSERT INTO platform_transactions (id, business_id, business_name, type, concept, amount, status, date)
       VALUES (?, ?, ?, 'suscripcion_mensual', 'Alta inicial de membresía SaaS', ?, 'completado', ?)
     `).run('tx_' + Date.now(), id, name, parseFloat(monthly_fee) || 65000, new Date().toISOString().split('T')[0]);
 
     const created = await db.prepare('SELECT * FROM businesses WHERE id = ?').get(id);
-    const created = db.prepare('SELECT * FROM businesses WHERE id = ?').get(id);
     broadcastEvent('settings_updated', { businessId: id });
     res.status(201).json(created);
   } catch (err) {
@@ -1264,14 +1111,12 @@ app.post('/api/superadmin/businesses', (req, res) => {
 });
 
 // Serve the frontend build locally; Vercel serves public assets through its CDN.
-app.use(express.static(publicPath));
 // Serve frontend dist statically
 app.use(express.static(distPath));
 
 // Fallback to index.html for SPA routing (Express 5 compatible)
 app.use((req, res, next) => {
   if (req.method === 'GET' && !req.path.startsWith('/api')) {
-    return res.sendFile(path.join(publicPath, 'index.html'));
     return res.sendFile(path.join(distPath, 'index.html'));
   }
   next();
@@ -1293,10 +1138,3 @@ if (!process.env.VERCEL) {
     process.exitCode = 1;
   });
 }
-// Start Server
-app.listen(PORT, () => {
-  console.log(`===============================================`);
-  console.log(`🚀 TurnoFácil API Server running on port ${PORT}`);
-  console.log(`📍 Mocoa, Putumayo - Sistema de Gestión de Turnos`);
-  console.log(`===============================================`);
-});
