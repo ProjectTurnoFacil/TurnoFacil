@@ -1,7 +1,12 @@
 import pg from 'pg';
+import { DatabaseSync } from 'node:sqlite';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 
 const { Pool } = pg;
 pg.types.setTypeParser(20, Number);
+const useSupabase = Boolean(process.env.SUPABASE_DB_URL || process.env.DATABASE_URL);
 let pool;
 
 function getPool() {
@@ -27,7 +32,7 @@ function getPool() {
   return pool;
 }
 
-export const db = {
+const postgresDb = {
   prepare(sql) {
     let placeholderIndex = 0;
     const postgresSql = sql.replace(/\?/g, () => `$${++placeholderIndex}`);
@@ -48,7 +53,7 @@ export const db = {
   }
 };
 
-export async function initDatabase() {
+async function initSupabaseDatabase() {
   const database = getPool();
   await database.query('SELECT 1');
   const result = await database.query(`
@@ -74,25 +79,27 @@ export async function initDatabase() {
   }
 
   console.log('[TurnoFácil] Conexión a Supabase PostgreSQL lista.');
-import { DatabaseSync } from 'node:sqlite';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import fs from 'node:fs';
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const dbPath = process.env.DATABASE_PATH || path.join(__dirname, 'turnofacil.db');
 
-fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-export const db = new DatabaseSync(dbPath);
+if (!useSupabase) {
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+}
+const sqliteDb = useSupabase ? null : new DatabaseSync(dbPath);
+export const db = useSupabase ? postgresDb : sqliteDb;
 
 // Enable WAL mode and foreign keys for high performance and integrity
-db.exec('PRAGMA journal_mode = WAL;');
-db.exec('PRAGMA foreign_keys = ON;');
+if (sqliteDb) {
+  sqliteDb.exec('PRAGMA journal_mode = WAL;');
+  sqliteDb.exec('PRAGMA foreign_keys = ON;');
+}
 
-export function initDatabase() {
+function initSqliteDatabase() {
   // Businesses table (Enhanced with marketplace fields, images, ratings, plan, and platform fees)
-  db.exec(`
+  sqliteDb.exec(`
     CREATE TABLE IF NOT EXISTS businesses (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -121,7 +128,7 @@ export function initDatabase() {
   `);
 
   // Services table
-  db.exec(`
+  sqliteDb.exec(`
     CREATE TABLE IF NOT EXISTS services (
       id TEXT PRIMARY KEY,
       business_id TEXT NOT NULL,
@@ -137,7 +144,7 @@ export function initDatabase() {
   `);
 
   // Users table (Roles: 'superadmin', 'admin', 'empleado', 'cliente')
-  db.exec(`
+  sqliteDb.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -152,7 +159,7 @@ export function initDatabase() {
   `);
 
   // Tickets / Appointments
-  db.exec(`
+  sqliteDb.exec(`
     CREATE TABLE IF NOT EXISTS tickets (
       id TEXT PRIMARY KEY,
       ticket_code TEXT NOT NULL,
@@ -180,7 +187,7 @@ export function initDatabase() {
   `);
 
   // Inventory / Dishes / Menu items (Rappi-style food catalog + barber inventory)
-  db.exec(`
+  sqliteDb.exec(`
     CREATE TABLE IF NOT EXISTS inventory (
       id TEXT PRIMARY KEY,
       business_id TEXT NOT NULL,
@@ -198,7 +205,7 @@ export function initDatabase() {
   `);
 
   // Platform financial transactions (For Super Admin to track platform revenues & SaaS flow)
-  db.exec(`
+  sqliteDb.exec(`
     CREATE TABLE IF NOT EXISTS platform_transactions (
       id TEXT PRIMARY KEY,
       business_id TEXT NOT NULL,
@@ -214,7 +221,7 @@ export function initDatabase() {
   `);
 
   // Ticket history audit
-  db.exec(`
+  sqliteDb.exec(`
     CREATE TABLE IF NOT EXISTS ticket_history (
       id TEXT PRIMARY KEY,
       ticket_id TEXT NOT NULL,
@@ -236,13 +243,13 @@ function getTodayDateString(offsetDays = 0) {
 }
 
 function seedDefaultData() {
-  const existing = db.prepare('SELECT COUNT(*) as count FROM businesses').get();
+  const existing = sqliteDb.prepare('SELECT COUNT(*) as count FROM businesses').get();
   // If already seeded with 5 businesses and superadmin, skip
   if (existing.count >= 4) {
     // Check if superadmin exists, if not add it
-    const hasSuper = db.prepare("SELECT id FROM users WHERE role = 'superadmin'").get();
+    const hasSuper = sqliteDb.prepare("SELECT id FROM users WHERE role = 'superadmin'").get();
     if (!hasSuper) {
-      db.prepare(`
+      sqliteDb.prepare(`
         INSERT INTO users (id, name, email, phone, role, business_id, password)
         VALUES ('usr_superadmin', 'Nanotec (Super Admin Platform)', 'superadmin@turnofacil.com', '+57 300 999 8888', 'superadmin', null, 'superadmin123')
       `).run();
@@ -253,7 +260,7 @@ function seedDefaultData() {
   console.log('[TurnoFácil DB] Seeding rich Marketplace and Super Admin data for Mocoa...');
 
   // Clear previous tables to ensure clean schema update
-  db.exec(`
+  sqliteDb.exec(`
     DELETE FROM ticket_history;
     DELETE FROM tickets;
     DELETE FROM inventory;
@@ -264,7 +271,7 @@ function seedDefaultData() {
   `);
 
   // 1. BUSINESSES (Marketplace like Rappi in Mocoa, Putumayo)
-  const insertBiz = db.prepare(`
+  const insertBiz = sqliteDb.prepare(`
     INSERT INTO businesses (
       id, name, type, category, slogan, description, address, phone, city,
       rating, review_count, delivery_or_wait, cover_gradient, open_time, close_time,
@@ -393,7 +400,7 @@ function seedDefaultData() {
   );
 
   // 2. SERVICES & MENU FOR RESERVATIONS
-  const insertSrv = db.prepare(`
+  const insertSrv = sqliteDb.prepare(`
     INSERT INTO services (id, business_id, name, category, duration, price, description, badge)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `);
@@ -425,7 +432,7 @@ function seedDefaultData() {
   insertSrv.run('srv_cm2', 'biz_cafe_mirador', 'Mesa Romántica Atardecer Mocoa', 'Romántico', 60, 25000, 'Mesa con velitas, cócteles de bienvenida y vista panorámica', 'Recomendado');
 
   // 3. INVENTORY & FOOD DISHES (Rappi style food catalog)
-  const insertInv = db.prepare(`
+  const insertInv = sqliteDb.prepare(`
     INSERT INTO inventory (id, business_id, name, category, price, stock, unit, min_stock, description, popular, image_tag)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
@@ -454,7 +461,7 @@ function seedDefaultData() {
   insertInv.run('inv_b3', 'biz_barberia_1', 'Aftershave Refrescante Eucalipto 200ml', 'Lociones', 22000, 9, 'frasco', 3, 'Cierra los poros y previene la irritación tras el afeitado.', 0, 'product');
 
   // 4. USERS (Super Admin, Business Admins, Employees, Clients)
-  const insertUser = db.prepare(`
+  const insertUser = sqliteDb.prepare(`
     INSERT INTO users (id, name, email, phone, role, business_id, password)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `);
@@ -483,7 +490,7 @@ function seedDefaultData() {
   insertUser.run('usr_cliente_2', 'Luis Jurado', 'luis.jurado@gmail.com', '+57 315 777 8899', 'cliente', null, 'cliente123');
 
   // 5. PLATFORM TRANSACTIONS (Revenues perceived by Super Admin / TurnoFácil)
-  const insertTx = db.prepare(`
+  const insertTx = sqliteDb.prepare(`
     INSERT INTO platform_transactions (id, business_id, business_name, type, concept, amount, status, date)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `);
@@ -501,7 +508,7 @@ function seedDefaultData() {
   insertTx.run('tx_07', 'biz_restaurante_1', 'Restaurante Sabor Putumayense', 'comision_turno', 'Comisión acumulada 30 reservas procesadas', 45000, 'completado', today);
 
   // 6. INITIAL TICKETS FOR TODAY
-  const insertTicket = db.prepare(`
+  const insertTicket = sqliteDb.prepare(`
     INSERT INTO tickets (
       id, ticket_code, ticket_seq, business_id, service_id,
       client_name, client_phone, client_email, user_id, party_size, notes,
@@ -546,4 +553,13 @@ function seedDefaultData() {
   );
 
   console.log('[TurnoFácil DB] Seeding completed with 5 establishments, marketplace menu items and Super Admin revenue!');
+}
+
+export async function initDatabase() {
+  if (useSupabase) {
+    await initSupabaseDatabase();
+    return;
+  }
+
+  initSqliteDatabase();
 }
