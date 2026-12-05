@@ -1,0 +1,10 @@
+node_modules/
+frontend/node_modules/
+frontend/dist/
+/public/
+.env
+.env.*
+!.env.example
+backend/turnofacil.db
+backend/turnofacil.db-shm
+backend/turnofacil.db-wal
