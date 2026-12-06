@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import AuthModal from './components/AuthModal';
 import DocInfoModal from './components/DocInfoModal';
@@ -8,7 +8,7 @@ import ClientView from './components/ClientView';
 import EmployeeView from './components/EmployeeView';
 import AdminView from './components/AdminView';
 import TvTotemView from './components/TvTotemView';
-import { playQueueChime, speakTurn } from './utils/sound';
+import { playQueueChime } from './utils/sound';
 
 export default function App() {
   // Default is 'marketplace' (Rappi style discovery without login!)
@@ -28,24 +28,24 @@ export default function App() {
   const [initialTrackCode, setInitialTrackCode] = useState('');
 
   // Fetch businesses
-  const fetchBusinesses = async () => {
+  const fetchBusinesses = useCallback(async () => {
     try {
       const res = await fetch('/api/businesses');
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
         setBusinesses(data);
-        if (!selectedBusinessId) {
-          setSelectedBusinessId(data[0].id);
-        }
+        setSelectedBusinessId(current => current || data[0].id);
       }
     } catch (err) {
       console.error('Error fetching businesses:', err);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchBusinesses();
-  }, []);
+    const interval = window.setInterval(fetchBusinesses, 15000);
+    return () => window.clearInterval(interval);
+  }, [fetchBusinesses]);
 
   // Listen to Server-Sent Events (SSE) for real-time updates across the app
   useEffect(() => {
@@ -69,7 +69,7 @@ export default function App() {
     return () => {
       eventSource.close();
     };
-  }, []);
+  }, [fetchBusinesses]);
 
   // Handle URL query parameters for QR code direct landing (RF1, RNF Usabilidad)
   useEffect(() => {
